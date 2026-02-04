@@ -4,10 +4,22 @@ export default function Valentine() {
   const [accepted, setAccepted] = useState(false);
   const [noOffset, setNoOffset] = useState({ x: 0, y: 0 });
   const [hearts, setHearts] = useState([]);
+  const [isMobile, setIsMobile] = useState(false);
+  const [noButtonClicked, setNoButtonClicked] = useState(false);
   const cardRef = useRef(null);
   const noButtonRef = useRef(null);
   const animationFrameRef = useRef(null);
   const lastUpdateTimeRef = useRef(0);
+
+  // Detect mobile device
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768 || 'ontouchstart' in window);
+    };
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
 
   // Inject CSS animations
   useEffect(() => {
@@ -107,6 +119,70 @@ export default function Valentine() {
       .valentine-yes-button:active {
         transform: scale(0.95);
       }
+      
+      @media (max-width: 768px) {
+        .valentine-card {
+          padding: 40px 30px !important;
+          min-width: auto !important;
+          max-width: 100% !important;
+          border-radius: 24px !important;
+        }
+        
+        .valentine-heading {
+          font-size: 28px !important;
+        }
+        
+        .valentine-question {
+          font-size: 18px !important;
+          margin-bottom: 32px !important;
+        }
+        
+        .valentine-success {
+          font-size: 18px !important;
+        }
+        
+        .valentine-heart-icon {
+          font-size: 50px !important;
+        }
+        
+        .valentine-celebration-icon {
+          font-size: 60px !important;
+        }
+        
+        .valentine-actions {
+          gap: 24px !important;
+          flex-direction: column;
+        }
+      }
+      
+      @media (max-width: 480px) {
+        .valentine-card {
+          padding: 30px 20px !important;
+        }
+        
+        .valentine-heading {
+          font-size: 24px !important;
+        }
+        
+        .valentine-question {
+          font-size: 16px !important;
+        }
+      }
+      
+      /* Prevent text selection on mobile for better UX */
+      @media (max-width: 768px) {
+        .valentine-card {
+          -webkit-tap-highlight-color: transparent;
+          -webkit-touch-callout: none;
+          user-select: none;
+        }
+        
+        .valentine-yes-button,
+        .valentine-no-button {
+          -webkit-tap-highlight-color: rgba(255, 107, 157, 0.3);
+          touch-action: manipulation;
+        }
+      }
     `;
     document.head.appendChild(style);
 
@@ -118,10 +194,11 @@ export default function Valentine() {
     };
   }, []);
 
-  // Generate floating hearts
+  // Generate floating hearts (fewer on mobile for performance)
   useEffect(() => {
     const heartEmojis = ["💖", "💕", "💗", "💓", "💝", "💘", "❤️", "🧡", "💛"];
-    const newHearts = Array.from({ length: 15 }, (_, i) => ({
+    const heartCount = isMobile ? 8 : 15;
+    const newHearts = Array.from({ length: heartCount }, (_, i) => ({
       id: i,
       emoji: heartEmojis[Math.floor(Math.random() * heartEmojis.length)],
       left: Math.random() * 100,
@@ -130,7 +207,7 @@ export default function Valentine() {
       size: 20 + Math.random() * 15,
     }));
     setHearts(newHearts);
-  }, []);
+  }, [isMobile]);
 
   // Cleanup animation frame on unmount
   useEffect(() => {
@@ -163,28 +240,36 @@ export default function Valentine() {
       const cardRect = cardRef.current.getBoundingClientRect();
       const buttonRect = noButtonRef.current.getBoundingClientRect();
       
-      // Get mouse position relative to card
-      const mouseX = e.clientX - cardRect.left;
-      const mouseY = e.clientY - cardRect.top;
+      // Support both mouse and touch events
+      const clientX = e.clientX || (e.touches && e.touches[0]?.clientX) || 0;
+      const clientY = e.clientY || (e.touches && e.touches[0]?.clientY) || 0;
+      
+      // Get position relative to card
+      const mouseX = clientX - cardRect.left;
+      const mouseY = clientY - cardRect.top;
       
       // Get button center position relative to card
       const buttonCenterX = buttonRect.left - cardRect.left + buttonRect.width / 2;
       const buttonCenterY = buttonRect.top - cardRect.top + buttonRect.height / 2;
       
-      // Calculate distance from mouse to button center
+      // Calculate distance from pointer to button center
       const dx = mouseX - buttonCenterX;
       const dy = mouseY - buttonCenterY;
       const distance = Math.sqrt(dx * dx + dy * dy);
+      
+      // Adjust thresholds for mobile
+      const closeThreshold = isMobile ? 100 : 150;
+      const mediumThreshold = isMobile ? 200 : 300;
+      const repulsionDistance = isMobile ? 150 + Math.random() * 50 : 200 + Math.random() * 100;
       
       // Increase movement range significantly (larger area)
       const maxX = cardRef.current.offsetWidth * 0.8;
       const maxY = cardRef.current.offsetHeight * 0.8;
       
-      // If mouse is close to button, move it away aggressively
-      if (distance < 150) {
-        // Move button away from cursor direction
+      // If pointer is close to button, move it away aggressively
+      if (distance < closeThreshold) {
+        // Move button away from pointer direction
         const angle = Math.atan2(dy, dx);
-        const repulsionDistance = 200 + Math.random() * 100; // Move 200-300px away
         
         let newX = Math.cos(angle) * repulsionDistance;
         let newY = Math.sin(angle) * repulsionDistance;
@@ -194,20 +279,20 @@ export default function Valentine() {
         newY = Math.max(-maxY, Math.min(maxY, newY));
         
         setNoOffset({ x: newX, y: newY });
-      } else if (distance < 300) {
+      } else if (distance < mediumThreshold) {
         // Medium distance - move away but less aggressively
         const angle = Math.atan2(dy, dx);
-        const repulsionDistance = 100 + Math.random() * 50;
+        const mediumRepulsion = isMobile ? 80 + Math.random() * 30 : 100 + Math.random() * 50;
         
-        let newX = Math.cos(angle) * repulsionDistance;
-        let newY = Math.sin(angle) * repulsionDistance;
+        let newX = Math.cos(angle) * mediumRepulsion;
+        let newY = Math.sin(angle) * mediumRepulsion;
         
         newX = Math.max(-maxX, Math.min(maxX, newX));
         newY = Math.max(-maxY, Math.min(maxY, newY));
         
         setNoOffset({ x: newX, y: newY });
       }
-      // If mouse is far away, don't update to reduce unnecessary re-renders
+      // If pointer is far away, don't update to reduce unnecessary re-renders
     });
   };
 
@@ -233,8 +318,8 @@ export default function Valentine() {
         </div>
       ))}
 
-      {/* Sparkles */}
-      {[...Array(20)].map((_, i) => (
+      {/* Sparkles (fewer on mobile for performance) */}
+      {[...Array(isMobile ? 10 : 20)].map((_, i) => (
         <div
           key={i}
           style={{
@@ -246,18 +331,20 @@ export default function Valentine() {
         />
       ))}
 
-      <div style={styles.card} ref={cardRef}>
+      <div className="valentine-card" style={styles.card} ref={cardRef}>
         {!accepted ? (
           <>
-            <div style={styles.heartIcon}>💖</div>
-            <h1 style={styles.heading}>Happy Valentine's Day</h1>
-            <p style={styles.question}>Will you be my Valentine?</p>
+            <div className="valentine-heart-icon" style={styles.heartIcon}>💖</div>
+            <h1 className="valentine-heading" style={styles.heading}>Happy Valentine's Day</h1>
+            <p className="valentine-question" style={styles.question}>Will you be my Valentine?</p>
 
             <div 
+              className="valentine-actions"
               style={styles.actions}
               onMouseMove={(e) => {
                 // Only move button if mouse is in the actions area and not over Yes button
-                if (noButtonRef.current) {
+                // Don't move if No button was already clicked
+                if (noButtonRef.current && !isMobile && !noButtonClicked) {
                   const buttonRect = noButtonRef.current.getBoundingClientRect();
                   const mouseX = e.clientX;
                   const mouseY = e.clientY;
@@ -273,16 +360,30 @@ export default function Valentine() {
                   }
                 }
               }}
+              onTouchMove={(e) => {
+                // Handle touch movement for mobile
+                // Don't move if No button was already clicked
+                if (noButtonRef.current && isMobile && !noButtonClicked) {
+                  moveNoButton(e);
+                }
+              }}
             >
               <button
                 className="valentine-yes-button"
-                style={styles.yes}
+                style={{
+                  ...styles.yes,
+                  ...(isMobile && styles.yesMobile)
+                }}
                 onClick={() => setAccepted(true)}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = "scale(1.1)";
+                  if (!isMobile) {
+                    e.currentTarget.style.transform = "scale(1.1)";
+                  }
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = "scale(1)";
+                  if (!isMobile) {
+                    e.currentTarget.style.transform = "scale(1)";
+                  }
                 }}
               >
                 Yes 💕
@@ -290,26 +391,56 @@ export default function Valentine() {
 
               <button
                 ref={noButtonRef}
+                className="valentine-no-button"
                 style={{
-                  ...styles.no,
-                  transform: `translate(${noOffset.x}px, ${noOffset.y}px)`
+                  ...(noButtonClicked ? styles.yes : styles.no),
+                  ...(isMobile && (noButtonClicked ? styles.yesMobile : styles.noMobile)),
+                  transform: noButtonClicked ? "scale(1)" : `translate(${noOffset.x}px, ${noOffset.y}px)`,
+                  transition: noButtonClicked ? "all 0.3s ease" : "transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94)",
                 }}
-                onMouseEnter={moveNoButton}
-                onMouseMove={moveNoButton}
+                onMouseEnter={(e) => {
+                  if (!noButtonClicked) {
+                    moveNoButton(e);
+                  }
+                }}
+                onMouseMove={(e) => {
+                  if (!noButtonClicked) {
+                    moveNoButton(e);
+                  }
+                }}
+                onTouchStart={(e) => {
+                  if (!noButtonClicked) {
+                    moveNoButton(e);
+                  }
+                }}
+                onTouchMove={(e) => {
+                  if (!noButtonClicked) {
+                    moveNoButton(e);
+                  }
+                }}
                 onClick={(e) => {
                   e.preventDefault();
-                  moveNoButton(e);
+                  if (!noButtonClicked) {
+                    // Fool them by changing No to Yes and accepting
+                    setNoButtonClicked(true);
+                    // Reset position immediately
+                    setNoOffset({ x: 0, y: 0 });
+                    // Trigger acceptance after a brief delay for the visual change
+                    setTimeout(() => {
+                      setAccepted(true);
+                    }, 300);
+                  }
                 }}
               >
-                No
+                {noButtonClicked ? "Yes 💕" : "No"}
               </button>
             </div>
           </>
         ) : (
           <>
-            <div style={styles.celebrationIcon}>🎉</div>
-            <h1 style={styles.heading}>💘 It's a date!</h1>
-            <p style={styles.success}>
+            <div className="valentine-celebration-icon" style={styles.celebrationIcon}>🎉</div>
+            <h1 className="valentine-heading" style={styles.heading}>💘 It's a date!</h1>
+            <p className="valentine-success" style={styles.success}>
               I knew you'd say yes. <br />
               Happy Valentine's Day 🥰
             </p>
@@ -342,6 +473,7 @@ export default function Valentine() {
 const styles = {
   page: {
     height: "100vh",
+    minHeight: "-webkit-fill-available",
     background: "linear-gradient(135deg, #667eea 0%, #764ba2 25%, #f093fb 50%, #4facfe 75%, #00f2fe 100%)",
     backgroundSize: "400% 400%",
     animation: "gradientShift 15s ease infinite",
@@ -351,6 +483,8 @@ const styles = {
     fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
     position: "relative",
     overflow: "hidden",
+    padding: "20px",
+    boxSizing: "border-box",
   },
 
   glow: {
@@ -402,6 +536,7 @@ const styles = {
     padding: "60px 70px",
     minWidth: "420px",
     maxWidth: "500px",
+    width: "100%",
     textAlign: "center",
     boxShadow: "0 40px 80px rgba(0,0,0,0.2), 0 0 0 1px rgba(255,255,255,0.3) inset",
     position: "relative",
@@ -505,5 +640,20 @@ const styles = {
     width: "10px",
     height: "10px",
     animation: "confettiFall 3s ease-in-out infinite",
+  },
+
+  // Mobile-specific styles
+  yesMobile: {
+    padding: "18px 36px",
+    fontSize: "18px",
+    minHeight: "48px",
+    minWidth: "120px",
+  },
+
+  noMobile: {
+    padding: "18px 36px",
+    fontSize: "18px",
+    minHeight: "48px",
+    minWidth: "120px",
   },
 };

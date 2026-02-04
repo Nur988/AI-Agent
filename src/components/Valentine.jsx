@@ -5,6 +5,7 @@ export default function Valentine() {
   const [noOffset, setNoOffset] = useState({ x: 0, y: 0 });
   const [hearts, setHearts] = useState([]);
   const [isMobile, setIsMobile] = useState(false);
+  const [noButtonVisible, setNoButtonVisible] = useState(true);
   const cardRef = useRef(null);
   const noButtonRef = useRef(null);
   const animationFrameRef = useRef(null);
@@ -342,7 +343,8 @@ export default function Valentine() {
               style={styles.actions}
               onMouseMove={(e) => {
                 // Only move button if mouse is in the actions area and not over Yes button
-                if (noButtonRef.current && !isMobile) {
+                // Only if button is still visible
+                if (noButtonRef.current && !isMobile && noButtonVisible) {
                   const buttonRect = noButtonRef.current.getBoundingClientRect();
                   const mouseX = e.clientX;
                   const mouseY = e.clientY;
@@ -360,7 +362,8 @@ export default function Valentine() {
               }}
               onTouchMove={(e) => {
                 // Handle touch movement for mobile
-                if (noButtonRef.current && isMobile) {
+                // Only if button is still visible
+                if (noButtonRef.current && isMobile && noButtonVisible) {
                   moveNoButton(e);
                 }
               }}
@@ -386,25 +389,27 @@ export default function Valentine() {
                 Yes 💕
               </button>
 
-              <button
-                ref={noButtonRef}
-                className="valentine-no-button"
-                style={{
-                  ...styles.no,
-                  ...(isMobile && styles.noMobile),
-                  transform: `translate(${noOffset.x}px, ${noOffset.y}px)`
-                }}
-                onMouseEnter={moveNoButton}
-                onMouseMove={moveNoButton}
-                onTouchStart={moveNoButton}
-                onTouchMove={moveNoButton}
-                onClick={(e) => {
-                  e.preventDefault();
-                  moveNoButton(e);
-                }}
-              >
-                No
-              </button>
+              {noButtonVisible && (
+                <button
+                  ref={noButtonRef}
+                  className="valentine-no-button"
+                  style={{
+                    ...styles.no,
+                    ...(isMobile && styles.noMobile),
+                    transform: `translate(${noOffset.x}px, ${noOffset.y}px)`
+                  }}
+                  onMouseEnter={moveNoButton}
+                  onMouseMove={moveNoButton}
+                  onTouchStart={moveNoButton}
+                  onTouchMove={moveNoButton}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setNoButtonVisible(false);
+                  }}
+                >
+                  No
+                </button>
+              )}
             </div>
           </>
         ) : (

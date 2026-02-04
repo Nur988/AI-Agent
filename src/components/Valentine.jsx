@@ -5,7 +5,6 @@ export default function Valentine() {
   const [noOffset, setNoOffset] = useState({ x: 0, y: 0 });
   const [hearts, setHearts] = useState([]);
   const [isMobile, setIsMobile] = useState(false);
-  const [noButtonClicked, setNoButtonClicked] = useState(false);
   const cardRef = useRef(null);
   const noButtonRef = useRef(null);
   const animationFrameRef = useRef(null);
@@ -343,8 +342,7 @@ export default function Valentine() {
               style={styles.actions}
               onMouseMove={(e) => {
                 // Only move button if mouse is in the actions area and not over Yes button
-                // Don't move if No button was already clicked
-                if (noButtonRef.current && !isMobile && !noButtonClicked) {
+                if (noButtonRef.current && !isMobile) {
                   const buttonRect = noButtonRef.current.getBoundingClientRect();
                   const mouseX = e.clientX;
                   const mouseY = e.clientY;
@@ -362,8 +360,7 @@ export default function Valentine() {
               }}
               onTouchMove={(e) => {
                 // Handle touch movement for mobile
-                // Don't move if No button was already clicked
-                if (noButtonRef.current && isMobile && !noButtonClicked) {
+                if (noButtonRef.current && isMobile) {
                   moveNoButton(e);
                 }
               }}
@@ -393,46 +390,20 @@ export default function Valentine() {
                 ref={noButtonRef}
                 className="valentine-no-button"
                 style={{
-                  ...(noButtonClicked ? styles.yes : styles.no),
-                  ...(isMobile && (noButtonClicked ? styles.yesMobile : styles.noMobile)),
-                  transform: noButtonClicked ? "scale(1)" : `translate(${noOffset.x}px, ${noOffset.y}px)`,
-                  transition: noButtonClicked ? "all 0.3s ease" : "transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94)",
+                  ...styles.no,
+                  ...(isMobile && styles.noMobile),
+                  transform: `translate(${noOffset.x}px, ${noOffset.y}px)`
                 }}
-                onMouseEnter={(e) => {
-                  if (!noButtonClicked) {
-                    moveNoButton(e);
-                  }
-                }}
-                onMouseMove={(e) => {
-                  if (!noButtonClicked) {
-                    moveNoButton(e);
-                  }
-                }}
-                onTouchStart={(e) => {
-                  if (!noButtonClicked) {
-                    moveNoButton(e);
-                  }
-                }}
-                onTouchMove={(e) => {
-                  if (!noButtonClicked) {
-                    moveNoButton(e);
-                  }
-                }}
+                onMouseEnter={moveNoButton}
+                onMouseMove={moveNoButton}
+                onTouchStart={moveNoButton}
+                onTouchMove={moveNoButton}
                 onClick={(e) => {
                   e.preventDefault();
-                  if (!noButtonClicked) {
-                    // Fool them by changing No to Yes and accepting
-                    setNoButtonClicked(true);
-                    // Reset position immediately
-                    setNoOffset({ x: 0, y: 0 });
-                    // Trigger acceptance after a brief delay for the visual change
-                    setTimeout(() => {
-                      setAccepted(true);
-                    }, 300);
-                  }
+                  moveNoButton(e);
                 }}
               >
-                {noButtonClicked ? "Yes 💕" : "No"}
+                No
               </button>
             </div>
           </>
